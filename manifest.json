@@ -1,23 +1,36 @@
 {
-  "name": "Kalender Medis",
-  "short_name": "Kalender Med",
-  "start_url": "index.html?v=2777125838065",
+  "name": "UGD Sampanahan Pro",
+  "short_name": "UGD Pro",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#ff0000",
-  "version": "1777125838065",
+  "theme_color": "#1e40af",
+  "version": "4.7",
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

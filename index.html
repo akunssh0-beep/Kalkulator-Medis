@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#1e40af">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="./manifest.json">
     
     <script src="https://cdn.tailwindcss.com"></script>
     
@@ -26,13 +27,34 @@
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
         .tab-content { display: none; }
-        .tab-content.active { display: block; animation: fadeIn 0.3s ease-in; }
+        .tab-content.active { display: block; animation: fadeIn 0.18s ease-out; }
         
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 
+        .nav-wrapper {
+            position: relative;
+        }
+        .nav-wrapper::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 28px;
+            background: linear-gradient(to right, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.95));
+            pointer-events: none;
+            z-index: 25;
+        }
+
+        .tab-link {
+            min-height: 44px;
+            color: #475569;
+            transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+        }
         .tab-link.active-tab {
             border-bottom: 3px solid #1e40af;
-            color: #1e40af;
+            color: #1e40af !important;
+            background-color: #eff6ff;
             font-weight: 800;
         }
 
@@ -42,8 +64,11 @@
             bottom: 85px;
             right: 20px;
             z-index: 50;
-            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease;
         }
+        #chatbot-bubble:hover { transform: scale(1.05); }
+        #chatbot-bubble:active { transform: scale(0.96); }
+
         #chatbot-box {
             position: fixed;
             bottom: 155px;
@@ -59,7 +84,8 @@
             border: 1px solid #e2e8f0;
             overflow: hidden;
         }
-        .chat-active { display: flex !important; animation: slideIn 0.3s ease; }
+        .chat-active { display: flex !important; animation: slideIn 0.18s ease-out; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
         .saran-otomatis {
             background: rgba(255, 255, 255, 0.15);
@@ -83,10 +109,24 @@
             font-size: 10px;
             font-weight: 800;
             text-transform: uppercase;
-            transition: all 0.2s;
+            transition: transform 0.15s ease, background-color 0.15s ease;
             cursor: pointer;
         }
-        .btn-share:active { transform: scale(0.95); background: rgba(0,0,0,0.4); }
+        .btn-share:active { transform: scale(0.96); background: rgba(0,0,0,0.4); }
+
+        .btn-reset-mini {
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 6px 10px;
+            border-radius: 10px;
+            background: #f1f5f9;
+            color: #475569;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        .btn-reset-mini:hover { background: #e2e8f0; }
 
         /* Modal Share Styling */
         #modal-share-overlay {
@@ -103,13 +143,31 @@
         #modal-share-card {
             background: white;
             width: 100%;
-            max-width: 320px;
+            max-width: 340px;
             border-radius: 24px;
             padding: 24px;
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: popIn 0.18s ease-out;
         }
-        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        @keyframes popIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        /* Banner Update Ringan */
+        #update-banner {
+            display: none;
+        }
+        #update-banner.show {
+            display: flex;
+            animation: fadeIn 0.18s ease-out;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+        }
     </style>
 </head>
 <body class="min-h-screen bg-slate-50">
@@ -117,16 +175,33 @@
     <div id="modal-share-overlay">
         <div id="modal-share-card">
             <h3 class="font-black text-slate-800 text-lg mb-1 uppercase tracking-tighter text-center">Kirim Hasil</h3>
-            <p class="text-[11px] text-slate-500 mb-6 font-semibold text-center leading-tight">Masukkan nomor tujuan atau kosongkan untuk pilih manual di WhatsApp.</p>
+            <p class="text-[11px] text-slate-500 mb-4 font-semibold text-center leading-tight">Lengkapi identitas singkat (opsional) lalu salin atau kirim ke WhatsApp.</p>
             
-            <div class="space-y-4">
-                <div class="relative">
-                    <label class="text-[9px] font-black text-indigo-600 uppercase absolute -top-2 left-3 bg-white px-1">Nomor WhatsApp</label>
-                    <input type="number" id="target-phone" placeholder="08..." class="w-full p-4 bg-slate-100 rounded-2xl font-bold text-sm outline-none border-2 border-transparent focus:border-indigo-500 transition-all">
+            <div class="space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="relative">
+                        <label class="text-[9px] font-black text-indigo-600 uppercase -top-2 left-2.5 bg-white px-1">Inisial / Pasien</label>
+                        <input type="text" id="share-patient" placeholder="Tn. A / An. B" class="w-full p-3 bg-slate-100 rounded-xl font-bold text-xs outline-none border-2 border-transparent focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="relative">
+                        <label class="text-[9px] font-black text-indigo-600 uppercase -top-2 left-2.5 bg-white px-1">Umur</label>
+                        <input type="text" id="share-age" placeholder="32 th / 4 bln" class="w-full p-3 bg-slate-100 rounded-xl font-bold text-xs outline-none border-2 border-transparent focus:border-indigo-500 transition-all">
+                    </div>
                 </div>
-                
-                <button onclick="executeWhatsAppShare()" class="w-full bg-emerald-600 text-white py-4 rounded-2xl font-black shadow-lg shadow-emerald-200 active:scale-95 transition-all uppercase tracking-widest text-xs">Buka WhatsApp</button>
-                <button onclick="closeShareModal()" class="w-full py-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">Batal</button>
+
+                <div class="relative">
+                    <label class="text-[9px] font-black text-indigo-600 uppercase -top-2 left-2.5 bg-white px-1">Catatan / Keluhan Singkat</label>
+                    <input type="text" id="share-note" placeholder="Rujukan / observasi / keluhan..." class="w-full p-3 bg-slate-100 rounded-xl font-bold text-xs outline-none border-2 border-transparent focus:border-indigo-500 transition-all">
+                </div>
+
+                <div class="relative">
+                    <label class="text-[9px] font-black text-indigo-600 uppercase -top-2 left-3 bg-white px-1">Nomor WhatsApp (Opsional)</label>
+                    <input type="tel" id="target-phone" inputmode="tel" placeholder="08... (kosongkan untuk pilih manual)" class="w-full p-3.5 bg-slate-100 rounded-2xl font-bold text-sm outline-none border-2 border-transparent focus:border-indigo-500 transition-all">
+                </div>
+
+                <button onclick="copyShareText()" id="btn-copy-share" class="w-full bg-slate-800 text-white py-3 rounded-2xl font-black active:scale-95 transition-all uppercase tracking-widest text-[11px]">Salin Teks Hasil</button>
+                <button onclick="executeWhatsAppShare()" class="w-full bg-emerald-600 text-white py-3.5 rounded-2xl font-black shadow-lg shadow-emerald-200 active:scale-95 transition-all uppercase tracking-widest text-xs">Buka WhatsApp</button>
+                <button onclick="closeShareModal()" class="w-full py-1.5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Batal</button>
             </div>
         </div>
     </div>
@@ -146,7 +221,7 @@
         </div>
     </div>
 
-    <button id="chatbot-bubble" onclick="toggleChat()" class="bg-indigo-600 text-white p-4 rounded-full shadow-2xl hover:scale-110 active:scale-95 animate-bounce">
+    <button id="chatbot-bubble" onclick="toggleChat()" class="bg-indigo-600 text-white p-4 rounded-full shadow-2xl">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
         </svg>
@@ -157,26 +232,43 @@
             <div class="flex justify-between items-center">
                 <div>
                     <h1 class="text-xl font-extrabold tracking-tight">UGD Sampanahan Pro</h1>
-                    <p class="text-[10px] font-bold opacity-80 mt-1 uppercase tracking-widest text-blue-200">System v4.1 • Clean Share</p>
+                    <p id="app-version-label" class="text-[10px] font-bold opacity-80 mt-1 uppercase tracking-widest text-blue-200">System v4.7 • Clean Share</p>
                 </div>
                 <div id="offline-label" class="bg-white/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase">Online</div>
             </div>
         </header>
 
-        <nav class="flex overflow-x-auto border-b bg-white sticky top-0 z-20 shadow-sm no-scrollbar">
-            <button onclick="openTab(event, 'gcs')" class="tab-link flex-shrink-0 px-6 py-4 text-xs uppercase tracking-wider active-tab">GCS</button>
-            <button onclick="openTab(event, 'apgar')" class="tab-link flex-shrink-0 px-6 py-4 text-xs uppercase tracking-wider">APGAR</button>
-            <button onclick="openTab(event, 'map')" class="tab-link flex-shrink-0 px-6 py-4 text-xs uppercase tracking-wider">MAP</button>
-            <button onclick="openTab(event, 'hpl')" class="tab-link flex-shrink-0 px-6 py-4 text-xs uppercase tracking-wider">HPL</button>
-            <button onclick="openTab(event, 'parkland')" class="tab-link flex-shrink-0 px-6 py-4 text-xs uppercase tracking-wider">Luka Bakar</button>
-            <button onclick="openTab(event, 'infus')" class="tab-link flex-shrink-0 px-6 py-4 text-xs uppercase tracking-wider">Tetes Infus</button>
-            <button onclick="openTab(event, 'gizi')" class="tab-link flex-shrink-0 px-6 py-4 text-xs uppercase tracking-wider font-bold text-emerald-600">Gizi</button>
-        </nav>
+        <div id="update-banner" class="bg-amber-50 border-b border-amber-200 px-4 py-3 items-center justify-between gap-3 text-amber-950">
+            <div class="text-[11px] font-semibold leading-tight">
+                <span class="font-black uppercase text-[10px] tracking-wider text-amber-700 block">Update Tersedia</span>
+                <span id="update-banner-text">Versi aplikasi baru siap dimuat ulang.</span>
+            </div>
+            <button id="btn-reload-update" onclick="applyAppUpdate()" class="flex-shrink-0 bg-amber-600 text-white px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider active:scale-95">
+                Muat Ulang
+            </button>
+        </div>
+
+        <div class="nav-wrapper sticky top-0 z-20 bg-white border-b shadow-sm">
+            <nav class="flex overflow-x-auto bg-white no-scrollbar pr-6">
+                <button onclick="openTab(event, 'gcs')" class="tab-link flex-shrink-0 px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-wide active-tab">GCS</button>
+                <button onclick="openTab(event, 'apgar')" class="tab-link flex-shrink-0 px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-wide">APGAR</button>
+                <button onclick="openTab(event, 'map')" class="tab-link flex-shrink-0 px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-wide">MAP</button>
+                <button onclick="openTab(event, 'hpl')" class="tab-link flex-shrink-0 px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-wide">HPL</button>
+                <button onclick="openTab(event, 'parkland')" class="tab-link flex-shrink-0 px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-wide">Luka Bakar</button>
+                <button onclick="openTab(event, 'infus')" class="tab-link flex-shrink-0 px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-wide">Infus</button>
+                <button onclick="openTab(event, 'cairan_anak')" class="tab-link flex-shrink-0 px-3.5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-sky-700">Cairan Anak</button>
+                <button onclick="openTab(event, 'dosis_obat')" class="tab-link flex-shrink-0 px-3.5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-violet-700">Dosis Obat</button>
+                <button onclick="openTab(event, 'gizi')" class="tab-link flex-shrink-0 px-3.5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-emerald-700">Gizi</button>
+            </nav>
+        </div>
 
         <main class="p-6 flex-grow pb-24 text-slate-700">
             
             <section id="gcs" class="tab-content active">
-                <h3 class="text-sm font-bold text-blue-900 uppercase mb-4 tracking-tighter border-l-4 border-indigo-500 pl-3">Glasgow Coma Scale</h3>
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-sm font-bold text-blue-900 uppercase tracking-tighter border-l-4 border-indigo-500 pl-3">Glasgow Coma Scale</h3>
+                    <button onclick="resetTab('gcs')" class="btn-reset-mini">Reset</button>
+                </div>
                 <div class="space-y-4">
                     <select id="gcs_e" onchange="hitungGCS()" class="w-full p-4 bg-slate-100 rounded-2xl font-bold text-sm outline-none border-2 border-transparent focus:border-indigo-500 transition-all">
                         <option value="4">E4 - Spontan</option>
@@ -210,7 +302,10 @@
             </section>
 
             <section id="apgar" class="tab-content">
-                <h2 class="text-lg font-extrabold text-rose-900 mb-6 border-l-4 border-rose-500 pl-3 uppercase">APGAR Score</h2>
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-extrabold text-rose-900 border-l-4 border-rose-500 pl-3 uppercase">APGAR Score</h2>
+                    <button onclick="resetTab('apgar')" class="btn-reset-mini">Reset</button>
+                </div>
                 <div class="space-y-4">
                     <div class="bg-white border rounded-2xl p-4 shadow-sm space-y-4">
                         <div class="flex flex-col"><label class="text-[10px] font-black text-gray-400 uppercase">Warna</label>
@@ -234,7 +329,10 @@
             </section>
 
             <section id="map" class="tab-content">
-                <h2 class="text-lg font-extrabold text-red-900 mb-6 border-l-4 border-red-500 pl-3 uppercase">MAP Calc</h2>
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-extrabold text-red-900 border-l-4 border-red-500 pl-3 uppercase">MAP Calc</h2>
+                    <button onclick="resetTab('map')" class="btn-reset-mini">Reset</button>
+                </div>
                 <div class="grid grid-cols-2 gap-4 mb-4">
                     <div class="bg-slate-100 p-4 rounded-2xl"><label class="text-[10px] font-black uppercase text-gray-400">Sis</label><input type="number" id="map_sis" class="w-full bg-transparent font-black text-lg" placeholder="120"></div>
                     <div class="bg-slate-100 p-4 rounded-2xl"><label class="text-[10px] font-black uppercase text-gray-400">Dia</label><input type="number" id="map_dia" class="w-full bg-transparent font-black text-lg" placeholder="80"></div>
@@ -249,7 +347,10 @@
             </section>
 
             <section id="hpl" class="tab-content">
-                <h2 class="text-lg font-extrabold text-indigo-900 mb-6 border-l-4 border-indigo-500 pl-3 uppercase">Estimasi Lahir</h2>
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-extrabold text-indigo-900 border-l-4 border-indigo-500 pl-3 uppercase">Estimasi Lahir</h2>
+                    <button onclick="resetTab('hpl')" class="btn-reset-mini">Reset</button>
+                </div>
                 <div class="space-y-4">
                     <input type="date" id="hpht_date" class="w-full bg-slate-100 p-6 rounded-3xl border-none font-black text-indigo-600 text-lg">
                     <button onclick="hitungHPL()" class="w-full bg-indigo-600 text-white py-4 rounded-2xl font-black shadow-lg">PREDIKSI</button>
@@ -265,7 +366,10 @@
             </section>
 
             <section id="parkland" class="tab-content">
-                <h2 class="text-lg font-extrabold text-orange-900 mb-6 border-l-4 border-orange-500 pl-3 uppercase">Parkland</h2>
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-extrabold text-orange-900 border-l-4 border-orange-500 pl-3 uppercase">Parkland</h2>
+                    <button onclick="resetTab('parkland')" class="btn-reset-mini">Reset</button>
+                </div>
                 <div class="space-y-4">
                     <div class="bg-slate-100 p-4 rounded-2xl"><label class="text-[10px] font-black text-gray-400 uppercase">BB (KG)</label><input type="number" id="pl_bb" class="w-full bg-transparent font-black" placeholder="60"></div>
                     <div class="bg-slate-100 p-4 rounded-2xl"><label class="text-[10px] font-black text-gray-400 uppercase">Luas (%)</label><input type="number" id="pl_luas" class="w-full bg-transparent font-black" placeholder="20"></div>
@@ -283,7 +387,10 @@
             </section>
 
             <section id="infus" class="tab-content">
-                <h2 class="text-lg font-extrabold text-emerald-900 mb-6 border-l-4 border-emerald-500 pl-3 uppercase">TPM Infus</h2>
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-extrabold text-emerald-900 border-l-4 border-emerald-500 pl-3 uppercase">TPM Infus</h2>
+                    <button onclick="resetTab('infus')" class="btn-reset-mini">Reset</button>
+                </div>
                 <div class="space-y-4">
                     <input type="number" id="iv_vol" class="w-full p-4 bg-slate-100 rounded-2xl font-black" placeholder="Volume ml">
                     <input type="number" id="iv_time" class="w-full p-4 bg-slate-100 rounded-2xl font-black" placeholder="Jam">
@@ -301,10 +408,83 @@
                 </div>
             </section>
 
+            <section id="cairan_anak" class="tab-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-extrabold text-sky-900 border-l-4 border-sky-500 pl-3 uppercase">Cairan Anak (Holliday-Segar)</h2>
+                    <button onclick="resetTab('cairan_anak')" class="btn-reset-mini">Reset</button>
+                </div>
+                <div class="space-y-4">
+                    <div class="bg-slate-100 p-4 rounded-2xl">
+                        <label class="text-[10px] font-black text-gray-400 uppercase">Berat Badan Anak (KG)</label>
+                        <input type="number" step="0.1" id="anak_bb" class="w-full bg-transparent font-black text-lg" placeholder="12">
+                    </div>
+                    <button onclick="hitungCairanAnak()" class="w-full bg-sky-600 text-white py-4 rounded-2xl font-black shadow-lg">HITUNG RUMATAN</button>
+                    <div id="res_anak_box" class="hidden mt-4 p-6 bg-sky-800 text-white rounded-3xl text-center shadow-xl">
+                        <p class="text-4xl font-black mb-1"><span id="val_anak_24">0</span> ml / 24 jam</p>
+                        <p class="text-xs font-bold uppercase opacity-80 mb-4">Kecepatan: <span id="val_anak_jam">0</span> ml / jam</p>
+                        <div id="saran_anak" class="saran-otomatis">SARAN: Sesuaikan dengan status hidrasi dan kondisi klinis anak.</div>
+                        <button onclick="openShareModal('Cairan Anak')" class="btn-share">Bagikan Hasil</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="dosis_obat" class="tab-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-extrabold text-violet-900 border-l-4 border-violet-500 pl-3 uppercase">Dosis Obat (mg/kgBB)</h2>
+                    <button onclick="resetTab('dosis_obat')" class="btn-reset-mini">Reset</button>
+                </div>
+                <div class="space-y-4">
+                    <div class="bg-slate-100 p-4 rounded-2xl">
+                        <label class="text-[10px] font-black text-gray-400 uppercase">Berat Badan (KG)</label>
+                        <input type="number" step="0.1" id="obat_bb" class="w-full bg-transparent font-black text-lg" placeholder="15">
+                    </div>
+
+                    <div class="bg-slate-100 p-4 rounded-2xl">
+                        <div class="flex justify-between items-center gap-2 mb-2">
+                            <label class="text-[10px] font-black text-gray-400 uppercase">Dosis Diinginkan (mg/kgBB)</label>
+                            <div class="flex gap-1.5">
+                                <button type="button" onclick="setPresetDosisObat(0.3)" class="px-2.5 py-1 rounded-lg bg-white text-violet-700 font-extrabold text-[10px] border border-violet-200 active:scale-95">0.3</button>
+                                <button type="button" onclick="setPresetDosisObat(10)" class="px-2.5 py-1 rounded-lg bg-white text-violet-700 font-extrabold text-[10px] border border-violet-200 active:scale-95">10</button>
+                                <button type="button" onclick="setPresetDosisObat(15)" class="px-2.5 py-1 rounded-lg bg-white text-violet-700 font-extrabold text-[10px] border border-violet-200 active:scale-95">15</button>
+                            </div>
+                        </div>
+                        <input type="number" step="0.01" id="obat_mgkg" class="w-full bg-transparent font-black text-lg" placeholder="10">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-slate-100 p-4 rounded-2xl">
+                            <label class="text-[10px] font-black text-gray-400 uppercase block">Konsentrasi (mg)</label>
+                            <input type="number" step="0.1" id="obat_kons_mg" class="w-full bg-transparent font-black text-base mt-1" placeholder="120 (opsional)">
+                        </div>
+                        <div class="bg-slate-100 p-4 rounded-2xl">
+                            <label class="text-[10px] font-black text-gray-400 uppercase block">Per Volume (ml)</label>
+                            <input type="number" step="0.1" id="obat_kons_ml" value="5" class="w-full bg-transparent font-black text-base mt-1" placeholder="1 atau 5">
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-100 p-4 rounded-2xl">
+                        <label class="text-[10px] font-black text-gray-400 uppercase">Batas Dosis Maksimal Sekali Pemberian (mg, opsional)</label>
+                        <input type="number" step="0.1" id="obat_max_mg" class="w-full bg-transparent font-black text-base mt-1" placeholder="Contoh: 500">
+                    </div>
+
+                    <button onclick="hitungDosisObat()" class="w-full bg-violet-600 text-white py-4 rounded-2xl font-black shadow-lg">HITUNG DOSIS OBAT</button>
+
+                    <div id="res_obat_box" class="hidden mt-4 p-6 bg-violet-800 text-white rounded-3xl text-center shadow-xl">
+                        <p class="text-4xl font-black mb-1"><span id="val_obat_mg">0</span> mg</p>
+                        <p id="val_obat_vol" class="text-xs font-bold uppercase opacity-85 mb-3">Volume Sediaan: --</p>
+                        <div id="saran_obat" class="saran-otomatis">SARAN: Verifikasi dosis, sediaan, dan protokol klinis sebelum pemberian.</div>
+                        <button onclick="openShareModal('Dosis Obat')" class="btn-share">Bagikan Hasil</button>
+                    </div>
+                </div>
+            </section>
+
             <section id="gizi" class="tab-content">
                 <div class="space-y-8">
                     <div>
-                        <h2 class="text-sm font-extrabold text-emerald-900 mb-4 bg-emerald-50 p-2 rounded-lg inline-block uppercase">IMT</h2>
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-sm font-extrabold text-emerald-900 bg-emerald-50 p-2 rounded-lg inline-block uppercase">IMT</h2>
+                            <button onclick="resetGiziSub('imt')" class="btn-reset-mini">Reset IMT</button>
+                        </div>
                         <div class="grid grid-cols-2 gap-4 mb-2">
                             <input type="number" id="imt_bb" class="p-4 bg-slate-100 rounded-2xl font-black" placeholder="BB kg">
                             <input type="number" id="imt_tb" class="p-4 bg-slate-100 rounded-2xl font-black" placeholder="TB cm">
@@ -317,7 +497,10 @@
                         </div>
                     </div>
                     <div>
-                        <h2 class="text-sm font-extrabold text-blue-900 mb-4 bg-blue-50 p-2 rounded-lg inline-block uppercase">D/S</h2>
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-sm font-extrabold text-blue-900 bg-blue-50 p-2 rounded-lg inline-block uppercase">D/S</h2>
+                            <button onclick="resetGiziSub('ds')" class="btn-reset-mini">Reset D/S</button>
+                        </div>
                         <div class="grid grid-cols-2 gap-4 mb-2">
                             <input type="number" id="ds_d" class="p-4 bg-slate-100 rounded-2xl font-black" placeholder="D">
                             <input type="number" id="ds_s" class="p-4 bg-slate-100 rounded-2xl font-black" placeholder="S">
@@ -332,6 +515,17 @@
                 </div>
             </section>
 
+            <!-- Riwayat Perhitungan Lokal -->
+            <section id="riwayat-lokal" class="mt-8 pt-6 border-t border-slate-200">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider">Riwayat Hitung Terakhir (Lokal)</h3>
+                    <button onclick="clearHistory()" class="text-[10px] font-black text-rose-600 uppercase tracking-wider">Hapus</button>
+                </div>
+                <div id="history-list" class="space-y-2 text-xs">
+                    <p class="text-[11px] text-slate-400 italic">Belum ada riwayat perhitungan tersimpan.</p>
+                </div>
+            </section>
+
         </main>
 
         <footer class="mt-auto bg-slate-900 text-[10px] text-slate-500 p-6 text-center border-t border-slate-800">
@@ -340,36 +534,278 @@
     </div>
 
     <script>
+        const APP_VERSION = "v4.7";
+        const HISTORY_STORAGE_KEY = "ugd_sampanahan_history_v4_5";
+        let currentShareBaseText = "";
         let currentShareText = "";
+        let waitingServiceWorker = null;
 
-        // --- SHARE LOGIC v4.1 ---
+        // --- UPDATE & VERSION CHECK ---
+        function showUpdateBanner(message) {
+            const banner = document.getElementById('update-banner');
+            const textEl = document.getElementById('update-banner-text');
+            if (message && textEl) textEl.textContent = message;
+            if (banner) banner.classList.add('show');
+        }
+
+        function applyAppUpdate() {
+            if (waitingServiceWorker) {
+                waitingServiceWorker.postMessage({ type: 'SKIP_WAITING' });
+                return;
+            }
+            window.location.reload();
+        }
+
+        function checkVersionChange() {
+            try {
+                const storageKey = 'ugd_sampanahan_app_version';
+                const lastVersion = localStorage.getItem(storageKey);
+                if (!lastVersion) {
+                    localStorage.setItem(storageKey, APP_VERSION);
+                } else if (lastVersion !== APP_VERSION) {
+                    localStorage.setItem(storageKey, APP_VERSION);
+                    showUpdateBanner(`Pembaruan ke ${APP_VERSION} terdeteksi. Muat ulang untuk menyegarkan tampilan.`);
+                }
+            } catch (e) {
+                // Abaikan jika storage diblokir browser
+            }
+        }
+
+        function initServiceWorker() {
+            if (!('serviceWorker' in navigator)) return;
+
+            navigator.serviceWorker.register('./service-worker.js').then((reg) => {
+                if (reg.waiting) {
+                    waitingServiceWorker = reg.waiting;
+                    showUpdateBanner('Versi baru siap diaktifkan.');
+                }
+
+                reg.addEventListener('updatefound', () => {
+                    const newWorker = reg.installing;
+                    if (!newWorker) return;
+                    newWorker.addEventListener('statechange', () => {
+                        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                            waitingServiceWorker = newWorker;
+                            showUpdateBanner('Versi baru telah diunduh. Klik Muat Ulang untuk menerapkan.');
+                        }
+                    });
+                });
+            }).catch(() => {});
+
+            let refreshing = false;
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (refreshing) return;
+                refreshing = true;
+                window.location.reload();
+            });
+        }
+
+        // --- RIWAYAT LOKAL ---
+        function saveHistoryEntry(menu, summary) {
+            try {
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                const list = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || '[]');
+                list.unshift({
+                    id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                    time: timeStr,
+                    menu,
+                    summary
+                });
+                const trimmed = list.slice(0, 15);
+                localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
+                renderHistoryList();
+            } catch (e) {
+                // Abaikan jika localStorage tidak tersedia
+            }
+        }
+
+        function renderHistoryList() {
+            const container = document.getElementById('history-list');
+            if (!container) return;
+            try {
+                const list = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || '[]');
+                container.innerHTML = '';
+                if (!list.length) {
+                    const emptyEl = document.createElement('p');
+                    emptyEl.className = 'text-[11px] text-slate-400 italic';
+                    emptyEl.textContent = 'Belum ada riwayat perhitungan tersimpan.';
+                    container.appendChild(emptyEl);
+                    return;
+                }
+                list.forEach((item) => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-slate-50 border border-slate-200 rounded-xl p-3 flex justify-between items-start gap-2';
+
+                    const left = document.createElement('div');
+                    const title = document.createElement('div');
+                    title.className = 'font-extrabold text-[11px] text-slate-800 uppercase';
+                    title.textContent = `${item.menu} • ${item.time}`;
+
+                    const desc = document.createElement('div');
+                    desc.className = 'text-[11px] text-slate-600 mt-0.5';
+                    desc.textContent = item.summary;
+
+                    left.appendChild(title);
+                    left.appendChild(desc);
+                    card.appendChild(left);
+                    container.appendChild(card);
+                });
+            } catch (e) {
+                container.textContent = '';
+            }
+        }
+
+        function clearHistory() {
+            try {
+                localStorage.removeItem(HISTORY_STORAGE_KEY);
+            } catch (e) {}
+            renderHistoryList();
+        }
+
+        // --- RESET CEPAT ---
+        function resetGiziSub(type) {
+            if (type === 'imt') {
+                document.getElementById('imt_bb').value = '';
+                document.getElementById('imt_tb').value = '';
+                document.getElementById('res_imt_box').classList.add('hidden');
+            } else if (type === 'ds') {
+                document.getElementById('ds_d').value = '';
+                document.getElementById('ds_s').value = '';
+                document.getElementById('res_ds_box').classList.add('hidden');
+            }
+        }
+
+        function resetTab(tabId) {
+            if (tabId === 'gcs') {
+                document.getElementById('gcs_e').value = '4';
+                document.getElementById('gcs_v').value = '5';
+                document.getElementById('gcs_m').value = '6';
+                hitungGCS();
+            } else if (tabId === 'apgar') {
+                document.getElementById('ap_a').value = '2';
+                document.getElementById('ap_p').value = '2';
+                document.getElementById('ap_g').value = '2';
+                document.getElementById('ap_ac').value = '2';
+                document.getElementById('ap_r').value = '2';
+                hitungAPGAR();
+            } else if (tabId === 'map') {
+                document.getElementById('map_sis').value = '';
+                document.getElementById('map_dia').value = '';
+                document.getElementById('res_map_box').classList.add('hidden');
+            } else if (tabId === 'hpl') {
+                document.getElementById('hpht_date').value = '';
+                document.getElementById('res_hpl_box').classList.add('hidden');
+            } else if (tabId === 'parkland') {
+                document.getElementById('pl_bb').value = '';
+                document.getElementById('pl_luas').value = '';
+                document.getElementById('res_pl_box').classList.add('hidden');
+            } else if (tabId === 'infus') {
+                document.getElementById('iv_vol').value = '';
+                document.getElementById('iv_time').value = '';
+                document.getElementById('iv_factor').value = '20';
+                document.getElementById('res_infus_box').classList.add('hidden');
+            } else if (tabId === 'cairan_anak') {
+                document.getElementById('anak_bb').value = '';
+                document.getElementById('res_anak_box').classList.add('hidden');
+            } else if (tabId === 'dosis_obat') {
+                document.getElementById('obat_bb').value = '';
+                document.getElementById('obat_mgkg').value = '';
+                document.getElementById('obat_kons_mg').value = '';
+                document.getElementById('obat_kons_ml').value = '5';
+                document.getElementById('obat_max_mg').value = '';
+                document.getElementById('res_obat_box').className = 'hidden mt-4 p-6 bg-violet-800 text-white rounded-3xl text-center shadow-xl';
+                document.getElementById('res_obat_box').classList.add('hidden');
+            } else if (tabId === 'gizi') {
+                resetGiziSub('imt');
+                resetGiziSub('ds');
+            }
+        }
+
+        // --- SHARE & COPY LOGIC v4.7 ---
+        function buildFormattedShareText() {
+            const patient = (document.getElementById('share-patient')?.value || '').trim();
+            const age = (document.getElementById('share-age')?.value || '').trim();
+            const note = (document.getElementById('share-note')?.value || '').trim();
+
+            let text = `*HASIL KALKULATOR UGD SAMPANAHAN*\n`;
+            if (patient || age) {
+                const identityParts = [];
+                if (patient) identityParts.push(`Pasien: ${patient}`);
+                if (age) identityParts.push(`Umur: ${age}`);
+                text += `${identityParts.join(' | ')}\n`;
+            }
+            if (note) {
+                text += `*Catatan:* ${note}\n`;
+            }
+            text += `\n${currentShareBaseText}\n\n_Generated by UGD Pro ${APP_VERSION}_`;
+            return text;
+        }
+
         function openShareModal(menu) {
-            currentShareText = `*HASIL KALKULATOR UGD SAMPANAHAN*\n\n`;
-            currentShareText += `*Menu:* ${menu}\n`;
+            let bodyText = `*Menu:* ${menu}\n`;
             
-            if(menu === 'GCS') currentShareText += `*Skor:* ${document.getElementById('val_gcs').innerText} (${document.getElementById('desc_gcs').innerText})\n${document.getElementById('saran_gcs').innerText}`;
-            else if(menu === 'APGAR') currentShareText += `*Skor:* ${document.getElementById('val_apgar').innerText} (${document.getElementById('desc_apgar').innerText})\n${document.getElementById('saran_apgar').innerText}`;
-            else if(menu === 'MAP') currentShareText += `*Hasil:* ${document.getElementById('val_map').innerText} mmHg\n${document.getElementById('saran_map').innerText}`;
-            else if(menu === 'HPL') currentShareText += `*HPL:* ${document.getElementById('val_hpl').innerText}\n*UK:* ${document.getElementById('val_usia_hamil').innerText}`;
-            else if(menu === 'Parkland') currentShareText += `*Total:* ${document.getElementById('val_pl_total').innerText} ml\n8 Jam I: ${document.getElementById('val_pl_8').innerText} ml`;
-            else if(menu === 'Infus') currentShareText += `*TPM:* ${document.getElementById('val_infus').innerText}`;
-            else if(menu === 'IMT') currentShareText += `*IMT:* ${document.getElementById('val_imt').innerText}`;
-            else if(menu === 'D/S') currentShareText += `*D/S:* ${document.getElementById('val_ds').innerText}`;
+            if(menu === 'GCS') bodyText += `*Skor:* ${document.getElementById('val_gcs').innerText} (${document.getElementById('desc_gcs').innerText})\n${document.getElementById('saran_gcs').innerText}`;
+            else if(menu === 'APGAR') bodyText += `*Skor:* ${document.getElementById('val_apgar').innerText} (${document.getElementById('desc_apgar').innerText})\n${document.getElementById('saran_apgar').innerText}`;
+            else if(menu === 'MAP') bodyText += `*Hasil:* ${document.getElementById('val_map').innerText} mmHg\n${document.getElementById('saran_map').innerText}`;
+            else if(menu === 'HPL') bodyText += `*HPL:* ${document.getElementById('val_hpl').innerText}\n*UK:* ${document.getElementById('val_usia_hamil').innerText}\n${document.getElementById('saran_hpl').innerText}`;
+            else if(menu === 'Parkland') bodyText += `*Total:* ${document.getElementById('val_pl_total').innerText} ml\n8 Jam I: ${document.getElementById('val_pl_8').innerText} ml\n${document.getElementById('saran_pl').innerText}`;
+            else if(menu === 'Infus') bodyText += `*TPM:* ${document.getElementById('val_infus').innerText}\n${document.getElementById('saran_infus').innerText}`;
+            else if(menu === 'Cairan Anak') bodyText += `*Rumatan 24 Jam:* ${document.getElementById('val_anak_24').innerText} ml (${document.getElementById('val_anak_jam').innerText} ml/jam)\n${document.getElementById('saran_anak').innerText}`;
+            else if(menu === 'Dosis Obat') bodyText += `*Dosis:* ${document.getElementById('val_obat_mg').innerText} mg\n*${document.getElementById('val_obat_vol').innerText}*\n${document.getElementById('saran_obat').innerText}`;
+            else if(menu === 'IMT') bodyText += `*IMT:* ${document.getElementById('val_imt').innerText}\n${document.getElementById('saran_imt').innerText}`;
+            else if(menu === 'D/S') bodyText += `*D/S:* ${document.getElementById('val_ds').innerText}\n${document.getElementById('saran_ds').innerText}`;
 
-            currentShareText += `\n\n_Generated by UGD Pro v4.1_`;
+            currentShareBaseText = bodyText;
+            document.getElementById('btn-copy-share').innerText = 'Salin Teks Hasil';
             document.getElementById('modal-share-overlay').style.display = 'flex';
+        }
+
+        function copyShareText() {
+            currentShareText = buildFormattedShareText();
+            const btn = document.getElementById('btn-copy-share');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(currentShareText).then(() => {
+                    btn.innerText = 'Tersalin!';
+                }).catch(() => {
+                    fallbackCopyText(currentShareText, btn);
+                });
+            } else {
+                fallbackCopyText(currentShareText, btn);
+            }
+        }
+
+        function fallbackCopyText(text, btn) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                btn.innerText = 'Tersalin!';
+            } catch (e) {
+                btn.innerText = 'Gagal Menyalin';
+            }
+            document.body.removeChild(ta);
         }
 
         function closeShareModal() {
             document.getElementById('modal-share-overlay').style.display = 'none';
             document.getElementById('target-phone').value = "";
+            document.getElementById('share-patient').value = "";
+            document.getElementById('share-age').value = "";
+            document.getElementById('share-note').value = "";
         }
 
         function executeWhatsAppShare() {
-            let phone = document.getElementById('target-phone').value;
+            currentShareText = buildFormattedShareText();
+            let rawPhone = document.getElementById('target-phone').value || "";
+            let phone = rawPhone.replace(/\D/g, '');
             let waUrl = "";
             
-            if(!phone || phone.trim() === "") {
+            if(!phone) {
                 waUrl = `https://wa.me/?text=${encodeURIComponent(currentShareText)}`;
             } else {
                 if(phone.startsWith('0')) phone = '62' + phone.slice(1);
@@ -385,80 +821,405 @@
         function askChat(topic) {
             const content = document.getElementById('chat-content');
             let response = topic === 'Syok' ? "Syok: RL 20ml/kgBB." : topic === 'Kejang' ? "Kejang: Diazepam 0.3mg/kgBB IV." : "Asma: Nebul per 20 menit.";
-            content.innerHTML += `<div class="text-right"><div class="bg-indigo-100 p-2 rounded-xl inline-block mb-2 font-bold">${topic}?</div></div>`;
-            content.innerHTML += `<div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100 mb-2">${response}</div>`;
+
+            const userRow = document.createElement('div');
+            userRow.className = 'text-right';
+            const userBubble = document.createElement('div');
+            userBubble.className = 'bg-indigo-100 p-2 rounded-xl inline-block mb-2 font-bold';
+            userBubble.textContent = `${topic}?`;
+            userRow.appendChild(userBubble);
+
+            const botBubble = document.createElement('div');
+            botBubble.className = 'bg-white p-3 rounded-2xl shadow-sm border border-slate-100 mb-2';
+            botBubble.textContent = response;
+
+            content.appendChild(userRow);
+            content.appendChild(botBubble);
             content.scrollTop = content.scrollHeight;
         }
 
         function hitungGCS() {
-            const e = parseInt(document.getElementById('gcs_e').value), v = parseInt(document.getElementById('gcs_v').value), m = parseInt(document.getElementById('gcs_m').value);
-            const total = e + v + m; document.getElementById('val_gcs').innerText = total;
-            let d = total >= 14 ? "Sadar Penuh" : total >= 9 ? "Somnolen" : "Koma", c = total >= 14 ? "bg-indigo-700" : "bg-red-700";
+            const e = parseInt(document.getElementById('gcs_e').value, 10);
+            const v = parseInt(document.getElementById('gcs_v').value, 10);
+            const m = parseInt(document.getElementById('gcs_m').value, 10);
+            const total = e + v + m;
+
+            document.getElementById('val_gcs').innerText = total;
+
+            let d = "Koma";
+            let c = "bg-red-700";
+            let saran = "SARAN: Penurunan kesadaran berat. Amankan airway, pantau saturasi/TD, dan siapkan rujukan.";
+
+            if (total >= 14) {
+                d = "Sadar Penuh";
+                c = "bg-indigo-700";
+                saran = "SARAN: Pasien stabil. Observasi berkala.";
+            } else if (total >= 9) {
+                d = "Somnolen / Apatis";
+                c = "bg-amber-600";
+                saran = "SARAN: Kesadaran menurun. Evaluasi tanda vital ketat, jalan napas, dan penyebab klinis.";
+            }
+
             document.getElementById('gcs_card').className = `mt-4 p-8 text-white rounded-3xl text-center shadow-xl transition-all ${c}`;
             document.getElementById('desc_gcs').innerText = d;
+            document.getElementById('saran_gcs').innerText = saran;
         }
 
         function hitungAPGAR() {
-            const total = parseInt(document.getElementById('ap_a').value) + parseInt(document.getElementById('ap_p').value) + parseInt(document.getElementById('ap_g').value) + parseInt(document.getElementById('ap_ac').value) + parseInt(document.getElementById('ap_r').value);
+            const total =
+                parseInt(document.getElementById('ap_a').value, 10) +
+                parseInt(document.getElementById('ap_p').value, 10) +
+                parseInt(document.getElementById('ap_g').value, 10) +
+                parseInt(document.getElementById('ap_ac').value, 10) +
+                parseInt(document.getElementById('ap_r').value, 10);
+
             document.getElementById('val_apgar').innerText = total;
-            document.getElementById('desc_apgar').innerText = total >= 7 ? "Normal" : "Asfiksia";
+
+            let desc = "Asfiksia";
+            let cardClass = "bg-red-700";
+            let saran = "SARAN: Asfiksia berat/sedang. Segera lakukan langkah awal resusitasi neonatus (hangatkan, posisikan, bersihkan jalan napas, stimulasi) dan evaluasi ulang.";
+
+            if (total >= 7) {
+                desc = "Normal";
+                cardClass = "bg-rose-600";
+                saran = "SARAN: Kondisi bayi bugar. Pertahankan suhu tubuh.";
+            }
+
+            document.getElementById('res_apgar').className = `p-6 ${cardClass} text-white rounded-3xl text-center shadow-xl transition-all`;
+            document.getElementById('desc_apgar').innerText = desc;
+            document.getElementById('saran_apgar').innerText = saran;
         }
 
         function hitungMAP() {
-            const s = parseFloat(document.getElementById('map_sis').value), d = parseFloat(document.getElementById('map_dia').value);
-            if(!isNaN(s) && !isNaN(d)) {
-                const map = Math.round((s + (2 * d)) / 3); document.getElementById('val_map').innerText = map;
-                document.getElementById('saran_map').innerText = map < 70 ? "SARAN: Perfusi rendah." : "SARAN: Normal.";
+            const rawSis = document.getElementById('map_sis').value.trim();
+            const rawDia = document.getElementById('map_dia').value.trim();
+            const s = parseFloat(rawSis);
+            const d = parseFloat(rawDia);
+
+            if (rawSis === "" || rawDia === "" || isNaN(s) || isNaN(d) || s <= 0 || d <= 0) {
+                document.getElementById('val_map').innerText = "--";
+                document.getElementById('desc_map').innerText = "Input Tidak Valid";
+                document.getElementById('saran_map').innerText = "PERINGATAN: Masukkan nilai Sistolik dan Diastolik (> 0) dengan benar.";
                 document.getElementById('res_map_box').classList.remove('hidden');
+                return;
             }
+
+            if (d > s) {
+                document.getElementById('val_map').innerText = "--";
+                document.getElementById('desc_map').innerText = "Input Tidak Valid";
+                document.getElementById('saran_map').innerText = "PERINGATAN: Tekanan Diastolik tidak boleh lebih besar dari Sistolik.";
+                document.getElementById('res_map_box').classList.remove('hidden');
+                return;
+            }
+
+            const map = Math.round((s + (2 * d)) / 3);
+            const status = map < 70 ? "Perfusi Rendah" : map > 100 ? "Tinggi" : "Normal";
+            document.getElementById('val_map').innerText = map;
+            document.getElementById('desc_map').innerText = status;
+            document.getElementById('saran_map').innerText = map < 70 ? "SARAN: Perfusi rendah (< 70 mmHg). Evaluasi tanda syok dan hemodinamik." : map > 100 ? "SARAN: MAP tinggi. Evaluasi tekanan darah dan gejala penyerta." : "SARAN: Normal.";
+            document.getElementById('res_map_box').classList.remove('hidden');
+            saveHistoryEntry('MAP', `${map} mmHg (${status}) • TD ${s}/${d}`);
         }
 
         function hitungHPL() {
-            const d = new Date(document.getElementById('hpht_date').value);
-            if(!isNaN(d)) {
-                let hpl = new Date(d); hpl.setDate(hpl.getDate() + 7); hpl.setMonth(hpl.getMonth() + 9);
-                document.getElementById('val_hpl').innerText = hpl.toLocaleDateString('id-ID', {year:'numeric', month:'long', day:'numeric'});
-                const diff = Math.floor((new Date() - d) / (1000*60*60*24));
-                document.getElementById('val_usia_hamil').innerText = `${Math.floor(diff/7)} Minggu ${diff%7} Hari`;
+            const rawDate = document.getElementById('hpht_date').value;
+            if (!rawDate) {
+                document.getElementById('val_hpl').innerText = "Input Kosong";
+                document.getElementById('val_usia_hamil').innerText = "--";
+                document.getElementById('saran_hpl').innerText = "PERINGATAN: Pilih tanggal HPHT terlebih dahulu.";
                 document.getElementById('res_hpl_box').classList.remove('hidden');
+                return;
             }
+
+            const parts = rawDate.split('-');
+            if (parts.length !== 3) {
+                document.getElementById('val_hpl').innerText = "Format Salah";
+                document.getElementById('val_usia_hamil').innerText = "--";
+                document.getElementById('saran_hpl').innerText = "PERINGATAN: Format tanggal HPHT tidak valid.";
+                document.getElementById('res_hpl_box').classList.remove('hidden');
+                return;
+            }
+
+            const year = parseInt(parts[0], 10);
+            const month = parseInt(parts[1], 10) - 1;
+            const day = parseInt(parts[2], 10);
+
+            const hphtUtc = new Date(Date.UTC(year, month, day));
+            if (isNaN(hphtUtc.getTime())) {
+                document.getElementById('val_hpl').innerText = "Tanggal Tidak Valid";
+                document.getElementById('val_usia_hamil').innerText = "--";
+                document.getElementById('saran_hpl').innerText = "PERINGATAN: Periksa kembali tanggal HPHT yang diinput.";
+                document.getElementById('res_hpl_box').classList.remove('hidden');
+                return;
+            }
+
+            const msPerDay = 1000 * 60 * 60 * 24;
+            const hplUtc = new Date(hphtUtc.getTime() + (280 * msPerDay));
+            const hplLocal = new Date(hplUtc.getUTCFullYear(), hplUtc.getUTCMonth(), hplUtc.getUTCDate());
+            const hplFormatted = hplLocal.toLocaleDateString('id-ID', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+
+            document.getElementById('val_hpl').innerText = hplFormatted;
+
+            const now = new Date();
+            const todayUtc = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+            const diffDays = Math.floor((todayUtc.getTime() - hphtUtc.getTime()) / msPerDay);
+
+            if (diffDays >= 0) {
+                const weeks = Math.floor(diffDays / 7);
+                const days = diffDays % 7;
+                const ukStr = `${weeks} Minggu ${days} Hari`;
+                document.getElementById('val_usia_hamil').innerText = ukStr;
+                document.getElementById('saran_hpl').innerText = weeks >= 37
+                    ? "SARAN: Usia kehamilan aterm. Pantau gerakan janin dan tanda bahaya persalinan."
+                    : "SARAN: ANC rutin. Pantau tekanan darah, keluhan, dan tanda bahaya kehamilan.";
+                saveHistoryEntry('HPL', `HPL ${hplFormatted} • UK ${ukStr}`);
+            } else {
+                document.getElementById('val_usia_hamil').innerText = "HPHT di masa depan";
+                document.getElementById('saran_hpl').innerText = "PERINGATAN: Tanggal HPHT berada di masa depan. Periksa kembali input.";
+            }
+
+            document.getElementById('res_hpl_box').classList.remove('hidden');
         }
 
         function hitungParkland() {
-            const bb = parseFloat(document.getElementById('pl_bb').value), luas = parseFloat(document.getElementById('pl_luas').value);
-            if(!isNaN(bb) && !isNaN(luas)) {
-                const t = 4 * bb * luas; document.getElementById('val_pl_total').innerText = t.toLocaleString();
-                document.getElementById('val_pl_8').innerText = (t/2).toLocaleString();
-                document.getElementById('val_pl_16').innerText = (t/2).toLocaleString();
+            const rawBb = document.getElementById('pl_bb').value.trim();
+            const rawLuas = document.getElementById('pl_luas').value.trim();
+            const bb = parseFloat(rawBb);
+            const luas = parseFloat(rawLuas);
+
+            if (rawBb === "" || rawLuas === "" || isNaN(bb) || isNaN(luas) || bb <= 0 || luas <= 0 || luas > 100) {
+                document.getElementById('val_pl_total').innerText = "0";
+                document.getElementById('val_pl_8').innerText = "0";
+                document.getElementById('val_pl_16').innerText = "0";
+                document.getElementById('saran_pl').innerText = "PERINGATAN: Masukkan BB (> 0 kg) dan Luas Luka Bakar (1 - 100%) yang valid.";
                 document.getElementById('res_pl_box').classList.remove('hidden');
+                return;
             }
+
+            const t = 4 * bb * luas;
+            const half = t / 2;
+            document.getElementById('val_pl_total').innerText = t.toLocaleString('id-ID');
+            document.getElementById('val_pl_8').innerText = half.toLocaleString('id-ID');
+            document.getElementById('val_pl_16').innerText = half.toLocaleString('id-ID');
+            document.getElementById('saran_pl').innerText = "SARAN: Gunakan RL. 50% diberikan dalam 8 jam pertama (dihitung sejak waktu kejadian), 50% berikutnya dalam 16 jam.";
+            document.getElementById('res_pl_box').classList.remove('hidden');
+            saveHistoryEntry('Parkland', `Total ${t.toLocaleString('id-ID')} ml (8j: ${half.toLocaleString('id-ID')} ml) • BB ${bb}kg, ${luas}%`);
         }
 
         function hitungInfus() {
-            const v = parseFloat(document.getElementById('iv_vol').value), t = parseFloat(document.getElementById('iv_time').value), f = parseInt(document.getElementById('iv_factor').value);
-            if(!isNaN(v) && !isNaN(t)) {
-                document.getElementById('val_infus').innerText = Math.round((v * f) / (t * 60));
+            const v = parseFloat(document.getElementById('iv_vol').value);
+            const t = parseFloat(document.getElementById('iv_time').value);
+            const f = parseInt(document.getElementById('iv_factor').value, 10);
+
+            if (!isNaN(v) && !isNaN(t) && v > 0 && t > 0 && !isNaN(f) && f > 0) {
+                const tpm = Math.round((v * f) / (t * 60));
+                document.getElementById('val_infus').innerText = tpm;
+                document.getElementById('saran_infus').innerText = `SARAN: Pantau aliran infus (${tpm} tetes/menit).`;
+                document.getElementById('res_infus_box').classList.remove('hidden');
+                saveHistoryEntry('Infus', `${tpm} TPM (${v} ml / ${t} jam, faktor ${f})`);
+            } else {
+                document.getElementById('val_infus').innerText = "0";
+                document.getElementById('saran_infus').innerText = "SARAN: Masukkan volume (> 0) dan waktu jam (> 0).";
                 document.getElementById('res_infus_box').classList.remove('hidden');
             }
         }
 
+        function hitungCairanAnak() {
+            const rawBb = document.getElementById('anak_bb').value.trim();
+            const bb = parseFloat(rawBb);
+
+            if (rawBb === "" || isNaN(bb) || bb <= 0) {
+                document.getElementById('val_anak_24').innerText = "0";
+                document.getElementById('val_anak_jam').innerText = "0";
+                document.getElementById('saran_anak').innerText = "PERINGATAN: Masukkan berat badan anak (> 0 kg) dengan valid.";
+                document.getElementById('res_anak_box').classList.remove('hidden');
+                return;
+            }
+
+            let total24 = 0;
+            if (bb <= 10) {
+                total24 = bb * 100;
+            } else if (bb <= 20) {
+                total24 = 1000 + ((bb - 10) * 50);
+            } else {
+                total24 = 1500 + ((bb - 20) * 20);
+            }
+
+            const perJam = total24 / 24;
+            const total24Display = Number.isInteger(total24) ? total24.toLocaleString('id-ID') : total24.toFixed(1);
+            const perJamDisplay = Number.isInteger(perJam) ? perJam.toString() : perJam.toFixed(1);
+
+            document.getElementById('val_anak_24').innerText = total24Display;
+            document.getElementById('val_anak_jam').innerText = perJamDisplay;
+            document.getElementById('saran_anak').innerText = `SARAN: Holliday-Segar BB ${bb} kg = ${total24Display} ml/24 jam (${perJamDisplay} ml/jam). Sesuaikan dengan status hidrasi & elektrolit.`;
+            document.getElementById('res_anak_box').classList.remove('hidden');
+            saveHistoryEntry('Cairan Anak', `${total24Display} ml/24j (${perJamDisplay} ml/j) • BB ${bb} kg`);
+        }
+
+        function setPresetDosisObat(val) {
+            document.getElementById('obat_mgkg').value = val;
+            if (document.getElementById('obat_bb').value.trim() !== '') {
+                hitungDosisObat();
+            }
+        }
+
+        function hitungDosisObat() {
+            const rawBb = document.getElementById('obat_bb').value.trim();
+            const rawMgKg = document.getElementById('obat_mgkg').value.trim();
+            const rawKonsMg = document.getElementById('obat_kons_mg').value.trim();
+            const rawKonsMl = document.getElementById('obat_kons_ml').value.trim();
+            const rawMaxMg = document.getElementById('obat_max_mg').value.trim();
+
+            const bb = parseFloat(rawBb);
+            const mgKg = parseFloat(rawMgKg);
+            const box = document.getElementById('res_obat_box');
+
+            if (rawBb === "" || rawMgKg === "" || isNaN(bb) || isNaN(mgKg) || bb <= 0 || mgKg <= 0) {
+                document.getElementById('val_obat_mg').innerText = "0";
+                document.getElementById('val_obat_vol').innerText = "Volume Sediaan: --";
+                box.className = "mt-4 p-6 bg-amber-700 text-white rounded-3xl text-center shadow-xl";
+                document.getElementById('saran_obat').innerText = "PERINGATAN: Masukkan Berat Badan (> 0 kg) dan Dosis (> 0 mg/kgBB) yang valid.";
+                box.classList.remove('hidden');
+                return;
+            }
+
+            const rawTotalMg = bb * mgKg;
+            let finalMg = rawTotalMg;
+            let capNotice = "";
+
+            if (rawMaxMg !== "") {
+                const maxMg = parseFloat(rawMaxMg);
+                if (isNaN(maxMg) || maxMg <= 0) {
+                    document.getElementById('val_obat_mg').innerText = "0";
+                    document.getElementById('val_obat_vol').innerText = "Volume Sediaan: --";
+                    box.className = "mt-4 p-6 bg-amber-700 text-white rounded-3xl text-center shadow-xl";
+                    document.getElementById('saran_obat').innerText = "PERINGATAN: Batas dosis maksimal harus lebih dari 0 mg.";
+                    box.classList.remove('hidden');
+                    return;
+                }
+                if (rawTotalMg > maxMg) {
+                    finalMg = maxMg;
+                    const rawStr = Number.isInteger(rawTotalMg) ? rawTotalMg.toString() : rawTotalMg.toFixed(2);
+                    const maxStr = Number.isInteger(maxMg) ? maxMg.toString() : maxMg.toFixed(2);
+                    capNotice = `PERINGATAN BATAS DOSIS: Dosis hitung (${rawStr} mg) melewati batas maksimal (${maxStr} mg). Dosis dibatasi/terpotong ke ${maxStr} mg.`;
+                }
+            }
+
+            let volText = "Volume Sediaan: Tidak dihitung (konsentrasi opsional kosong)";
+            let volSummary = "";
+
+            if (rawKonsMg !== "" || rawKonsMl !== "") {
+                const konsMg = parseFloat(rawKonsMg);
+                const konsMl = rawKonsMl === "" ? 1 : parseFloat(rawKonsMl);
+
+                if (isNaN(konsMg) || isNaN(konsMl) || konsMg <= 0 || konsMl <= 0) {
+                    volText = "Volume Sediaan: Konsentrasi tidak valid";
+                    capNotice = capNotice || "PERINGATAN: Pastikan mg obat dan volume ml sediaan bernilai lebih dari 0.";
+                } else {
+                    const mlNeeded = (finalMg / konsMg) * konsMl;
+                    const mlFormatted = Number.isInteger(mlNeeded) ? mlNeeded.toString() : mlNeeded.toFixed(2);
+                    const konsMgStr = Number.isInteger(konsMg) ? konsMg.toString() : konsMg.toFixed(2);
+                    const konsMlStr = Number.isInteger(konsMl) ? konsMl.toString() : konsMl.toFixed(2);
+                    volText = `Perkiraan Volume: ${mlFormatted} ml (${konsMgStr} mg / ${konsMlStr} ml)`;
+                    volSummary = ` • ${mlFormatted} ml`;
+                }
+            }
+
+            const finalMgStr = Number.isInteger(finalMg) ? finalMg.toString() : finalMg.toFixed(2);
+            document.getElementById('val_obat_mg').innerText = finalMgStr;
+            document.getElementById('val_obat_vol').innerText = volText;
+
+            box.className = capNotice
+                ? "mt-4 p-6 bg-amber-700 text-white rounded-3xl text-center shadow-xl"
+                : "mt-4 p-6 bg-violet-800 text-white rounded-3xl text-center shadow-xl";
+
+            document.getElementById('saran_obat').innerText = capNotice
+                ? `${capNotice} Verifikasi ulang resep/protokol klinis dan sediaan sebelum pemberian.`
+                : `SARAN: Dosis ${mgKg} mg/kgBB × ${bb} kg = ${finalMgStr} mg. Selalu cek ulang label sediaan dan instruksi medis.`;
+
+            box.classList.remove('hidden');
+            saveHistoryEntry('Dosis Obat', `${finalMgStr} mg${volSummary} • BB ${bb}kg @ ${mgKg} mg/kgBB`);
+        }
+
         function hitungIMT() {
-            const imt = parseFloat(document.getElementById('imt_bb').value) / Math.pow(parseFloat(document.getElementById('imt_tb').value)/100, 2);
-            if(!isNaN(imt)) {
-                document.getElementById('val_imt').innerText = imt.toFixed(1);
-                let d = imt > 25 ? "Obesitas" : "Normal";
-                let c = imt > 25 ? "bg-red-600" : "bg-emerald-600";
-                document.getElementById('res_imt_box').className = `mt-4 p-6 text-white rounded-3xl text-center shadow-xl ${c}`;
-                document.getElementById('saran_imt').innerText = `Gizi: ${d}`;
+            const rawBb = document.getElementById('imt_bb').value.trim();
+            const rawTb = document.getElementById('imt_tb').value.trim();
+            const bb = parseFloat(rawBb);
+            const tb = parseFloat(rawTb);
+
+            if (rawBb === "" || rawTb === "" || isNaN(bb) || isNaN(tb) || bb <= 0 || tb <= 0) {
+                document.getElementById('val_imt').innerText = "0.0";
+                document.getElementById('res_imt_box').className = "mt-4 p-6 bg-amber-700 text-white rounded-3xl text-center shadow-xl";
+                document.getElementById('saran_imt').innerText = "PERINGATAN: Masukkan Berat Badan (> 0 kg) dan Tinggi Badan (> 0 cm) dengan valid.";
+                document.getElementById('res_imt_box').classList.remove('hidden');
+                return;
+            }
+
+            const tinggiMeter = tb / 100;
+            const imt = bb / (tinggiMeter * tinggiMeter);
+
+            if (isFinite(imt) && imt > 0) {
+                const imtStr = imt.toFixed(1);
+                document.getElementById('val_imt').innerText = imtStr;
+
+                let kategori = "Normal";
+                let cardClass = "bg-emerald-600";
+                let saran = "SARAN: Status gizi Normal. Pertahankan pola makan seimbang dan aktivitas fisik.";
+
+                if (imt < 18.5) {
+                    kategori = "Kurus";
+                    cardClass = "bg-amber-600";
+                    saran = "SARAN: Kategori Kurus (< 18.5). Evaluasi asupan nutrisi, riwayat penyakit, dan konseling gizi.";
+                } else if (imt <= 24.9) {
+                    kategori = "Normal";
+                    cardClass = "bg-emerald-600";
+                    saran = "SARAN: Kategori Normal (18.5 - 24.9). Pertahankan gaya hidup sehat.";
+                } else if (imt <= 29.9) {
+                    kategori = "Overweight / Berisiko";
+                    cardClass = "bg-orange-600";
+                    saran = "SARAN: Kategori Overweight / Berisiko (25.0 - 29.9). Atur pola makan, kurangi gula/lemak, dan tingkatkan aktivitas fisik.";
+                } else {
+                    kategori = "Obesitas";
+                    cardClass = "bg-red-600";
+                    saran = "SARAN: Kategori Obesitas (>= 30.0). Evaluasi risiko metabolik/kardiovaskular dan rujuk/edukasi gizi terstruktur.";
+                }
+
+                document.getElementById('res_imt_box').className = `mt-4 p-6 text-white rounded-3xl text-center shadow-xl ${cardClass}`;
+                document.getElementById('saran_imt').innerText = `Gizi: ${kategori} — ${saran}`;
+                document.getElementById('res_imt_box').classList.remove('hidden');
+                saveHistoryEntry('IMT', `${imtStr} (${kategori}) • BB ${bb}kg, TB ${tb}cm`);
+            } else {
+                document.getElementById('val_imt').innerText = "0.0";
+                document.getElementById('res_imt_box').className = "mt-4 p-6 bg-amber-700 text-white rounded-3xl text-center shadow-xl";
+                document.getElementById('saran_imt').innerText = "PERINGATAN: Hasil IMT tidak valid. Periksa kembali BB dan TB.";
                 document.getElementById('res_imt_box').classList.remove('hidden');
             }
         }
 
         function hitungDS() {
-            const p = (parseFloat(document.getElementById('ds_d').value) / parseFloat(document.getElementById('ds_s').value)) * 100;
-            if(!isNaN(p)) {
-                document.getElementById('val_ds').innerText = Math.round(p) + "%";
-                document.getElementById('saran_ds').innerText = p >= 80 ? "Bagus" : "Sweeping";
+            const d = parseFloat(document.getElementById('ds_d').value);
+            const s = parseFloat(document.getElementById('ds_s').value);
+
+            if (!isNaN(d) && !isNaN(s) && d >= 0 && s > 0) {
+                const p = (d / s) * 100;
+                const rounded = Math.round(p);
+                document.getElementById('val_ds').innerText = `${rounded}%`;
+
+                if (d > s) {
+                    document.getElementById('saran_ds').innerText = "Periksa kembali input D/S (nilai D melebihi S)";
+                } else {
+                    const statusDs = rounded >= 80 ? "Bagus (Target >= 80%)" : "Sweeping";
+                    document.getElementById('saran_ds').innerText = statusDs;
+                    saveHistoryEntry('D/S', `${rounded}% (${d}/${s}) • ${statusDs}`);
+                }
+                document.getElementById('res_ds_box').classList.remove('hidden');
+            } else if (!isNaN(s) && s === 0) {
+                document.getElementById('val_ds').innerText = "0%";
+                document.getElementById('saran_ds').innerText = "Sasaran (S) harus lebih dari 0";
                 document.getElementById('res_ds_box').classList.remove('hidden');
             }
         }
@@ -468,12 +1229,28 @@
             for (i = 0; i < tabcontent.length; i++) tabcontent[i].classList.remove("active");
             for (i = 0; i < tablinks.length; i++) tablinks[i].classList.remove("active-tab");
             document.getElementById(tabName).classList.add("active");
-            evt.currentTarget.classList.add("active-tab");
+            const activeBtn = evt && evt.currentTarget ? evt.currentTarget : null;
+            if (activeBtn) {
+                activeBtn.classList.add("active-tab");
+                activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }
             window.scrollTo(0,0);
         }
 
-        window.addEventListener('online', () => document.getElementById('offline-label').innerText = 'Online');
-        window.addEventListener('offline', () => document.getElementById('offline-label').innerText = 'Offline');
+        function syncOnlineStatus() {
+            document.getElementById('offline-label').innerText = navigator.onLine ? 'Online' : 'Offline';
+        }
+
+        window.addEventListener('online', syncOnlineStatus);
+        window.addEventListener('offline', syncOnlineStatus);
+        document.addEventListener('DOMContentLoaded', () => {
+            syncOnlineStatus();
+            checkVersionChange();
+            initServiceWorker();
+            renderHistoryList();
+            hitungGCS();
+            hitungAPGAR();
+        });
     </script>
 </body>
 </html>
