@@ -1,5 +1,5 @@
 // PWA Service Worker - UGD Sampanahan Pro v4.7
-const CACHE_NAME = 'ugd-sampanahan-cache-v4.7';
+const CACHE_NAME = 'ugd-sampanahan-cache-v4.8';
 const ASSETS = [
     './',
     './index.html',
