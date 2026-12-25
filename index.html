@@ -229,13 +229,19 @@
 
     <div class="app-container border-x border-gray-200 bg-white max-w-md mx-auto min-h-screen flex flex-col shadow-2xl">
         <header class="bg-gradient-to-br from-indigo-700 to-blue-600 text-white p-6 shadow-lg">
-            <div class="flex justify-between items-center">
+            <div class="flex justify-between items-start gap-3">
                 <div>
                     <h1 class="text-xl font-extrabold tracking-tight">UGD Sampanahan Pro</h1>
-                    <p id="app-version-label" class="text-[10px] font-bold opacity-80 mt-1 uppercase tracking-widest text-blue-200">System v4.7 • Clean Share</p>
+                    <p id="app-version-label" class="text-[10px] font-bold opacity-80 mt-1 uppercase tracking-widest text-blue-200">System v4.8 • Clean Share</p>
                 </div>
-                <div id="offline-label" class="bg-white/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase">Online</div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    <button id="btn-install-app" onclick="triggerInstallPWA()" class="bg-white text-indigo-800 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow active:scale-95 transition-transform">
+                        Instal
+                    </button>
+                    <div id="offline-label" class="bg-white/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase">Online</div>
+                </div>
             </div>
+            <p id="install-hint" class="hidden mt-3 text-[11px] bg-black/20 rounded-xl px-3 py-2 text-blue-50 leading-snug"></p>
         </header>
 
         <div id="update-banner" class="bg-amber-50 border-b border-amber-200 px-4 py-3 items-center justify-between gap-3 text-amber-950">
@@ -534,11 +540,74 @@
     </div>
 
     <script>
-        const APP_VERSION = "v4.7";
+        const APP_VERSION = "v4.8";
         const HISTORY_STORAGE_KEY = "ugd_sampanahan_history_v4_5";
         let currentShareBaseText = "";
         let currentShareText = "";
         let waitingServiceWorker = null;
+        let deferredInstallPrompt = null;
+
+        // --- PWA INSTALL BUTTON LOGIC ---
+        function isStandaloneMode() {
+            return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        }
+
+        function updateInstallButtonState() {
+            const btn = document.getElementById('btn-install-app');
+            if (!btn) return;
+            if (isStandaloneMode()) {
+                btn.classList.add('hidden');
+            } else {
+                btn.classList.remove('hidden');
+            }
+        }
+
+        function showInstallHint(msg) {
+            const hint = document.getElementById('install-hint');
+            if (!hint) return;
+            hint.textContent = msg;
+            hint.classList.remove('hidden');
+        }
+
+        async function triggerInstallPWA() {
+            if (isStandaloneMode()) {
+                showInstallHint('Aplikasi sudah berjalan dalam mode terinstal.');
+                return;
+            }
+
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                const choiceResult = await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+                if (choiceResult && choiceResult.outcome === 'accepted') {
+                    showInstallHint('Instalasi dimulai. Cek layar utama HP Anda.');
+                } else {
+                    showInstallHint('Instalasi dibatalkan. Anda bisa menginstal lewat menu browser (⋮) > Instal aplikasi.');
+                }
+                return;
+            }
+
+            const ua = navigator.userAgent || '';
+            const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+            if (isIOS) {
+                showInstallHint('Di Safari iPhone/iPad: ketuk tombol Bagikan (kotak panah ke atas) lalu pilih "Tambah ke Layar Utama".');
+            } else {
+                showInstallHint('Jika dialog instal tidak muncul otomatis, pastikan dibuka di Chrome/browser utama (bukan in-app tab) lalu pilih menu (⋮) > "Instal aplikasi" atau "Tambahkan ke layar utama".');
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            updateInstallButtonState();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            updateInstallButtonState();
+            const hint = document.getElementById('install-hint');
+            if (hint) hint.classList.add('hidden');
+        });
 
         // --- UPDATE & VERSION CHECK ---
         function showUpdateBanner(message) {
@@ -722,7 +791,7 @@
             }
         }
 
-        // --- SHARE & COPY LOGIC v4.7 ---
+        // --- SHARE & COPY LOGIC v4.8 ---
         function buildFormattedShareText() {
             const patient = (document.getElementById('share-patient')?.value || '').trim();
             const age = (document.getElementById('share-age')?.value || '').trim();
@@ -1245,6 +1314,7 @@
         window.addEventListener('offline', syncOnlineStatus);
         document.addEventListener('DOMContentLoaded', () => {
             syncOnlineStatus();
+            updateInstallButtonState();
             checkVersionChange();
             initServiceWorker();
             renderHistoryList();
